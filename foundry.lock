@@ -12,9 +12,9 @@
     }
   },
   "lib/tokenized-strategy": {
-    "rev": "8c8929f1878e8c5ad78aa0a6dabc877a890f68d9"
+    "rev": "82806289f967590c4efbf6bc3d237e4e7f0a0966"
   },
   "lib/tokenized-strategy-periphery": {
-    "rev": "96994fb98dc239379a048aef1302f9f698b3e48d"
+    "rev": "fc1b1d4ab5c9a0b65b7ac785734c404d3742317a"
   }
 }

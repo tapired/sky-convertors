@@ -33,10 +33,10 @@ Yearn V3 tokenized strategies that convert a vault's stablecoin into another Sky
 
 **Accounting**
 - USDC, USDS and DAI are valued 1:1, with `SCALE = 1e12` between 6 and 18 decimals.
-- Total assets are the loose asset, plus loose intermediate tokens, plus the target vault shares at `convertToAssets`.
-- Tokenized Strategy `3.1.0` accrues live. The strategies override `_strategyTotalAssets()`, so `totalAssets()` follows the target vault's share price without a report.
-- The allocator vault books the yield with its own `process_report`. In normal operation the strategy's `report()` books no profit or loss; it only syncs `lastTotalAssets` and redeploys loose asset.
-- The `BaseHealthCheck` limits also cap the live value: the loss limit is 0 and the profit limit is 100%. So a loss in the target vault doesn't show in `totalAssets()` until management reports it with `setDoHealthCheck(false)`.
+- The strategies run on Tokenized Strategy `3.0.4`, which books yield only in `report()`. Until then, `totalAssets()` only moves with deposits and withdrawals.
+- `report()` redeploys loose asset, then counts the loose asset, plus loose intermediate tokens, plus the target vault shares at `convertToAssets`.
+- The keeper calls `report()` first. Then the allocator vault books the yield with its own `process_report`.
+- The `BaseHealthCheck` limits apply to `report()`: the loss limit is 0 and the profit limit is 100%. So a loss in the target vault doesn't show in `totalAssets()` until management reports it with `setDoHealthCheck(false)`.
 - `tendTrigger` is always false.
 
 **Management and emergency**
@@ -59,7 +59,7 @@ These protocol addresses are hardcoded constants in the strategies.
 
 ## Mainnet deployments
 
-These are all `USDCToUSDS` into yvUSDS-1 (`0x182863131F9a4630fF9E27830d945B1413e347E8`), named `USDC to yvUSDS-1 Depositor`. They were deployed with `script/Deploy.s.sol` from commit `36e09b3`.
+These are all `USDCToUSDS` into yvUSDS-1 (`0x182863131F9a4630fF9E27830d945B1413e347E8`), named `USDC to yvUSDS-1 Depositor`. They were deployed with `script/Deploy.s.sol` from commit `36e09b3`, on Tokenized Strategy `3.1.0`. The current script deploys their `3.0.4` replacements, with the same setup.
 
 | Allocator vault | Strategy |
 |---|---|
@@ -96,8 +96,10 @@ After the run, the SMS calls `acceptManagement()` on each strategy, and the allo
 
 ## Known edges
 
-- If the target vault's share price hasn't moved since the last report, `convertToAssets` rounding can value the position 1 unit below `lastTotalAssets`. Then `report()` reverts with `healthCheck`. To clear it, call `setDoHealthCheck(false)` and `report()` in one transaction. Accounting is live, so nothing else depends on the report.
+- If the target vault's share price hasn't moved since the last report, `convertToAssets` rounding can value the position 1 unit below `totalAssets`. Then `report()` reverts with `healthCheck`. To clear it, call `setDoHealthCheck(false)` and `report()` in one transaction.
 - For the same reason, a full exit from the allocator vault can leave 1 unit of debt behind.
+- Yield since the last `report()` stays in the strategy when the money leaves. Before emptying a strategy, call `report()`, then the allocator vault's `process_report`, and only then move the debt.
+- If most of the money left without a report, that yield can be more than the 100% profit limit allows. Then `report()` also reverts with `healthCheck`.
 
 ## Build and test
 
@@ -108,14 +110,14 @@ ETH_RPC_URL=<mainnet-rpc> forge test -vv
 
 `make test` does the same with `ETH_RPC_URL` from `.env`.
 
-Tests run only against a live mainnet fork. They use the real tokens, PSM, wrapper and exchanger, and the Tokenized Strategy `3.1.0` implementation at `0x310f5Db015E9d6E542fd41bd4542640790791e76`. Their target vaults:
+Tests run only against a live mainnet fork. They use the real tokens, PSM, wrapper and exchanger, and the Tokenized Strategy `3.0.4` implementation at `0xD377919FA87120584B21279a491F82D5265A139c`. Their target vaults:
 - `USDCToUSDS` and `USDCToSUSDS` deposit into sUSDS.
 - `USDSToUSDC` and `DAIToUSDC` deposit into yvUSD.
 
 The tests cover:
 - fuzzed deposits and withdrawals;
 - the PSM fee gate on deposits;
-- live accounting without reports, and `report()` booking nothing;
+- profit booked only by `report()`;
 - shutdown and emergency withdrawals;
 - the manual functions;
 - the sUSDS referral;

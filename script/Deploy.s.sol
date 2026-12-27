@@ -49,7 +49,7 @@ contract Deploy is Script {
 
         vm.startBroadcast(_pk);
 
-        address[2] memory _vaults = [YVFLEXCAPUSDC, YVFLEXINFINIFIUSDC];
+        address[5] memory _vaults = [YVUSD, YVUSDC_1, YVFLEXUSDC, YVFLEXCAPUSDC, YVFLEXINFINIFIUSDC];
         for (uint256 i = 0; i < _vaults.length; i++) {
             IStrategyInterface _strategy = IStrategyInterface(address(new USDCToUSDS(YVUSDS_1, NAME)));
 
@@ -72,6 +72,7 @@ contract Deploy is Script {
     }
 }
 
+// ---- Deployed on Tokenized Strategy 3.1.0, being replaced ----
 // Strategy for yvUSD: 0x31c92Fe1DEF31e0a280f5a1BB7b30b4BB4B072A0
 // Strategy for yvUSDC-1: 0xcb1Eb72F2a27E9EAD2e2Fb3F0AAC7E4Ee39F2EeB
 // Strategy for yvFLEXUSDC: 0x3bf60b6Cd2a0d5543Fbb680a287E204B49B3544b

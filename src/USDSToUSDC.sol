@@ -5,7 +5,6 @@ import {BaseHealthCheck} from "@periphery/Bases/HealthCheck/BaseHealthCheck.sol"
 import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {TokenizedStrategyLib as TokenizedStrategy} from "@tokenized-strategy/libraries/TokenizedStrategyLib.sol";
 
 import {ILitePSMWrapper, IPSM} from "./interfaces/ISky.sol";
 
@@ -76,10 +75,6 @@ contract USDSToUSDC is BaseHealthCheck {
             }
         }
 
-        return _strategyTotalAssets();
-    }
-
-    function _strategyTotalAssets() internal view override returns (uint256) {
         return asset.balanceOf(address(this)) + _totalConvertedInAsset();
     }
 
