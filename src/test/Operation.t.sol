@@ -20,9 +20,8 @@ abstract contract ConverterBehaviorTest is Setup {
         assertEq(strategy.performanceFeeRecipient(), performanceFeeRecipient);
         assertEq(strategy.keeper(), keeper);
         assertEq(strategy.emergencyAdmin(), emergencyAdmin);
-        assertEq(strategy.apiVersion(), "3.1.0");
+        assertEq(strategy.apiVersion(), "3.0.4");
         assertEq(strategy.totalAssets(), 0);
-        assertEq(strategy.strategyTotalAssets(), 0);
         assertTrue(!IHealthCheck(address(strategy)).open());
         assertEq(IHealthCheck(address(strategy)).lossLimitRatio(), 0);
     }
@@ -33,7 +32,6 @@ abstract contract ConverterBehaviorTest is Setup {
         mintAndDepositIntoStrategy(strategy, user, amount);
 
         assertGe(strategy.totalAssets(), amount, "!totalAssets");
-        assertGe(strategy.lastTotalAssets(), amount, "!lastTotalAssets");
         assertEq(asset.balanceOf(user), 0, "!userSpent");
 
         skip(1 days);
@@ -138,51 +136,31 @@ abstract contract ConverterBehaviorTest is Setup {
         }
     }
 
-    function test_liveAccountingWithoutReport(uint256 amount, uint16 profitBps) public {
+    function test_profitBookedByReport(uint256 amount, uint16 profitBps) public {
         amount = _boundAmount(amount);
         profitBps = uint16(bound(uint256(profitBps), 1, 1_000));
 
         mintAndDepositIntoStrategy(strategy, user, amount);
-
-        uint256 baseline = strategy.totalAssets();
-        uint256 lastTotalAssets = strategy.lastTotalAssets();
-        uint256 requestedProfit = (amount * profitBps) / MAX_BPS;
-        uint256 actualProfit = accrueYield(requestedProfit);
-
-        skip(1);
-
-        uint256 liveAssets = strategy.totalAssets();
-        assertGe(liveAssets, baseline + actualProfit, "!liveAssets");
-        assertEq(strategy.lastTotalAssets(), lastTotalAssets, "!noWriteSync");
-
-        uint256 shares = strategy.maxRedeem(user);
-        assertGt(shares, 0, "!shares");
-        uint256 expected = strategy.previewRedeem(shares);
-        vm.prank(user);
-        uint256 withdrawn = strategy.redeem(shares, user, user, MAX_BPS);
-
-        assertApproxEqAbs(withdrawn, expected, 1, "!withdrawnWithProfit");
-        assertEq(asset.balanceOf(user), withdrawn, "!profitOut");
-    }
-
-    function test_reportIsNoopAfterLiveAccrual(uint256 amount, uint16 profitBps) public {
-        amount = _boundAmount(amount);
-        profitBps = uint16(bound(uint256(profitBps), 1, 1_000));
-
-        mintAndDepositIntoStrategy(strategy, user, amount);
-
         accrueYield((amount * profitBps) / MAX_BPS);
-        skip(1);
+        skip(1 days);
 
-        uint256 liveAssets = strategy.totalAssets();
-        assertGe(liveAssets, amount, "!liveAssets");
+        assertEq(strategy.totalAssets(), amount, "!bookedEarly");
 
         vm.prank(keeper);
         (uint256 profit, uint256 loss) = strategy.report();
 
-        assertEq(profit, 0, "!reportProfit");
-        assertEq(loss, 0, "!reportLoss");
-        assertApproxEqAbs(strategy.lastTotalAssets(), liveAssets, 1, "!synced");
+        assertGt(profit, 0, "!profit");
+        assertEq(loss, 0, "!loss");
+        assertEq(strategy.totalAssets(), amount + profit, "!totalAssets");
+        assertEq(strategy.totalSupply(), strategy.balanceOf(user), "!totalSupply");
+
+        uint256 shares = strategy.maxRedeem(user);
+        uint256 expected = strategy.previewRedeem(shares);
+        vm.prank(user);
+        uint256 withdrawn = strategy.redeem(shares, user, user, MAX_BPS);
+
+        assertApproxEqAbs(withdrawn, expected, 1, "!withdrawn");
+        assertEq(asset.balanceOf(user), withdrawn, "!assetOut");
     }
 
     function test_shutdownAndEmergencyWithdraw(uint256 amount) public {
@@ -227,14 +205,6 @@ contract USDCToUSDSTest is ConverterBehaviorTest {
         return IStrategyInterface(address(new USDCToUSDS(SUSDS, "USDC to USDS")));
     }
 
-    function accrueYield(uint256 amount) public override returns (uint256) {
-        amount;
-        uint256 beforeAssets = strategy.totalAssets();
-        skip(1 days);
-        uint256 afterAssets = strategy.totalAssets();
-        return afterAssets > beforeAssets ? afterAssets - beforeAssets : 0;
-    }
-
     function test_depositsConvertedFundsIntoVault() public {
         mintAndDepositIntoStrategy(strategy, user, 1_000e6);
 
@@ -246,17 +216,6 @@ contract USDCToUSDSTest is ConverterBehaviorTest {
 contract USDSToUSDCTest is ConverterBehaviorTest {
     function setUpStrategy() public override returns (IStrategyInterface) {
         return IStrategyInterface(address(new USDSToUSDC(USDC_VAULT, "USDS to USDC")));
-    }
-
-    function accrueYield(uint256 amount) public override returns (uint256) {
-        uint256 beforeAssets = strategy.totalAssets();
-        uint256 gemAmount = amount / SCALE;
-        if (gemAmount == 0) gemAmount = 1;
-        deal(USDC, address(this), gemAmount);
-        usdc.approve(address(usdcVault), gemAmount);
-        usdcVault.deposit(gemAmount, address(strategy));
-        uint256 afterAssets = strategy.totalAssets();
-        return afterAssets > beforeAssets ? afterAssets - beforeAssets : 0;
     }
 
     function test_depositsConvertedFundsIntoVault() public {
@@ -272,17 +231,6 @@ contract DAIToUSDCTest is ConverterBehaviorTest {
         return IStrategyInterface(address(new DAIToUSDC(USDC_VAULT, "DAI to USDC")));
     }
 
-    function accrueYield(uint256 amount) public override returns (uint256) {
-        uint256 beforeAssets = strategy.totalAssets();
-        uint256 gemAmount = amount / SCALE;
-        if (gemAmount == 0) gemAmount = 1;
-        deal(USDC, address(this), gemAmount);
-        usdc.approve(address(usdcVault), gemAmount);
-        usdcVault.deposit(gemAmount, address(strategy));
-        uint256 afterAssets = strategy.totalAssets();
-        return afterAssets > beforeAssets ? afterAssets - beforeAssets : 0;
-    }
-
     function test_depositsConvertedFundsIntoVault() public {
         mintAndDepositIntoStrategy(strategy, user, 1_000e18);
 
@@ -294,14 +242,6 @@ contract DAIToUSDCTest is ConverterBehaviorTest {
 contract USDCToSUSDSTest is ConverterBehaviorTest {
     function setUpStrategy() public override returns (IStrategyInterface) {
         return IStrategyInterface(address(new USDCToSUSDS(SUSDS, "USDC to sUSDS")));
-    }
-
-    function accrueYield(uint256 amount) public override returns (uint256) {
-        amount;
-        uint256 beforeAssets = strategy.totalAssets();
-        skip(1 days);
-        uint256 afterAssets = strategy.totalAssets();
-        return afterAssets > beforeAssets ? afterAssets - beforeAssets : 0;
     }
 
     function test_depositsConvertedFundsIntoVault() public {

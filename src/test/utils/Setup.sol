@@ -18,7 +18,7 @@ interface IHealthCheck {
 abstract contract Setup is Test, IEvents {
     uint256 public constant MAX_BPS = 10_000;
     uint256 public constant SCALE = 1e12;
-    address public constant TOKENIZED_STRATEGY = 0x310f5Db015E9d6E542fd41bd4542640790791e76;
+    address public constant TOKENIZED_STRATEGY = 0xD377919FA87120584B21279a491F82D5265A139c;
     address public constant USDC = 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48;
     address public constant DAI = 0x6B175474E89094C44Da98b954EedeAC495271d0F;
     address public constant USDS = 0xdC035D45d973E3EC169d2276DDab16f1e407384F;
@@ -75,6 +75,9 @@ abstract contract Setup is Test, IEvents {
         vm.prank(management);
         strategy.setPerformanceFee(0);
 
+        vm.prank(management);
+        strategy.setProfitMaxUnlockTime(0);
+
         vm.label(user, "user");
         vm.label(keeper, "keeper");
         vm.label(address(asset), "asset");
@@ -120,9 +123,14 @@ abstract contract Setup is Test, IEvents {
         deal(address(_asset), _to, _amount);
     }
 
-    function accrueYield(uint256 _amount) public virtual returns (uint256) {
-        _amount;
-        return 0;
+    /// Gives the strategy more shares of its target vault, worth `_amount` of its asset.
+    function accrueYield(uint256 _amount) public {
+        IERC4626 target = IERC4626(strategy.VAULT());
+        ERC20 token = ERC20(target.asset());
+        uint256 amount = address(token) == USDS ? _amount * SCALE : _amount / SCALE;
+        airdrop(token, address(this), amount);
+        token.approve(address(target), amount);
+        target.deposit(amount, address(strategy));
     }
 
     function _configureRoles(IStrategyInterface _strategy) internal {
