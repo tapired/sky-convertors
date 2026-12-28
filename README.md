@@ -59,15 +59,15 @@ These protocol addresses are hardcoded constants in the strategies.
 
 ## Mainnet deployments
 
-These are all `USDCToUSDS` into yvUSDS-1 (`0x182863131F9a4630fF9E27830d945B1413e347E8`), named `USDC to yvUSDS-1 Depositor`. They were deployed with `script/Deploy.s.sol` from commit `36e09b3`, on Tokenized Strategy `3.1.0`. The current script deploys their `3.0.4` replacements, with the same setup.
+These are all `USDCToUSDS` into yvUSDS-1 (`0x182863131F9a4630fF9E27830d945B1413e347E8`), named `USDC to yvUSDS-1 Depositor`. They were deployed with `script/Deploy.s.sol` from commit `7ab39df`.
 
 | Allocator vault | Strategy |
 |---|---|
-| yvUSD `0x696d02Db93291651ED510704c9b286841d506987` | `0x31c92Fe1DEF31e0a280f5a1BB7b30b4BB4B072A0` |
-| yvUSDC-1 `0xBe53A109B494E5c9f97b9Cd39Fe969BE68BF6204` | `0xcb1Eb72F2a27E9EAD2e2Fb3F0AAC7E4Ee39F2EeB` |
-| yvFlexUSDC `0x863687e4E9751b57F38b4B0ebA04744C72d0f7B8` | `0x3bf60b6Cd2a0d5543Fbb680a287E204B49B3544b` |
-| yvFlexCapUSDC `0x9A0a81c331f34825baeBb180832A659a6Aa5F38C` | `0x89C5B5b72Bf405f70F1369B7e801bC5555f4a797` |
-| yvFlexInfiniFiUSDC `0x495A949d8b37AcCC28607CaFd02Cb600d9D90bfe` | `0xf57cC63fcFE95c4063bd15110bD581846a43479D` |
+| yvUSD `0x696d02Db93291651ED510704c9b286841d506987` | `0x6b0C084062fA1c1AA3353E0Ac8367d41AD33aA79` |
+| yvUSDC-1 `0xBe53A109B494E5c9f97b9Cd39Fe969BE68BF6204` | `0x375F4d5e47CA343b3791B28366143FDFfd7ABB79` |
+| yvFlexUSDC `0x863687e4E9751b57F38b4B0ebA04744C72d0f7B8` | `0x93064AFDe9B058Be6a797E696095131def499Fad` |
+| yvFlexCapUSDC `0x9A0a81c331f34825baeBb180832A659a6Aa5F38C` | `0x99B4A3bbFc477fbb01EfB76F6D7D5Efb69c85a16` |
+| yvFlexInfiniFiUSDC `0x495A949d8b37AcCC28607CaFd02Cb600d9D90bfe` | `0x0437e206f0d3D5BC9B6Ab164F64a33617EDC69a2` |
 
 All five share this setup:
 - Roles:
@@ -79,8 +79,6 @@ All five share this setup:
 - Deposits are closed, with the allocator vault allowed.
 - APR: for these strategies, the central APR oracle `0x1981AD9F44F2EA9aDd2dC4AD7D075c102C70aF92` uses `0xf98b83F3eFEbd031D673953C7125451686fAeF34`. That oracle is remapped to yvUSDS-1, so it returns yvUSDS-1's APR after its fee.
 - Reports: CommonReportTrigger `0xf8dF17a35c88AbB25e83C92f9D293B4368b9D52D` uses the custom 3-day trigger `0xb9F57B62Cbe9463da16E5b75e3B809321a0eA871`.
-
-`0x7aa20ba54988d2a51046f35d261006fbf2dc56b1` is left over from a run interrupted on 2026-12-01. The deployer still manages it, and it was never added to yvFlexCapUSDC, the vault it was deployed for.
 
 ## Deploying
 
